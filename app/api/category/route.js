@@ -1,42 +1,28 @@
-import Category from "@/models/Category";
+import { NextResponse } from 'next/server';
+import dbConnect from '@/lib/db';
+import Category from '@/models/Category';
 
-export async function GET(request) {
-  // console.log('GET /api/category',request.nextUrl.searchParams.get("pno"))
-  const pno = request.nextUrl.searchParams.get("pno")
-  if (pno) {
-    const size = 3 // TODO fix this hard code
-    const startIndex = (pno - 1) * size
-    const categories = await Category.find()
-      .sort({ order: -1 })
-      .skip(startIndex)
-      .limit(size)
-    return Response.json(categories)
+export const dynamic = 'force-dynamic';
+
+export async function GET() {
+  try {
+    await dbConnect();
+    const categories = await Category.find().sort({ createdAt: -1 }).lean();
+    return NextResponse.json(categories, { status: 200 });
+  } catch (err) {
+    console.error('[GET /api/category]', err);
+    return NextResponse.json({ error: 'Failed to fetch categories' }, { status: 500 });
   }
-
-  const s = request.nextUrl.searchParams.get("s")
-  if (s) {
-    const categories = await Category
-      .find({ name: { $regex: s, $options: 'i' } })
-      .sort({ order: -1 })
-    return Response.json(categories)
-  }
-
-  const categories = await Category.find().sort({ order: -1 })
-  return Response.json(categories)
 }
 
-export async function POST(request) {
-  const body = await request.json()
-  const category = new Category(body)
-  await category.save()
-  return Response.json(category)
-}
-
-
-
-// for V2
-export async function PUT(request) {
-  const body = await request.json()
-  const category = await Category.findByIdAndUpdate(body._id, body)
-  return Response.json(category)
+export async function POST(req) {
+  try {
+    await dbConnect();
+    const body = await req.json();
+    const created = await Category.create(body);
+    return NextResponse.json(created, { status: 201 });
+  } catch (err) {
+    console.error('[POST /api/category]', err);
+    return NextResponse.json({ error: 'Failed to create category' }, { status: 500 });
+  }
 }
